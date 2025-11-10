@@ -25,7 +25,7 @@ interface IndexProps {
 
 // ✅ Single Team Member
 const teamMembers = [
-  { name: "Krish Kumar", role: "Software Developer" },
+  { name: "Pratyakshi Chauhan", role: "Software Developer" },
 ];
 
 const Index = ({ setScrollToProfile, setScrollToAbout }: IndexProps) => {
