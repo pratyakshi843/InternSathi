@@ -7,7 +7,9 @@ import { Internship } from "@/components/InternshipCard";
 import { fetchInternshipRecommendations } from "../lib/gemini";
 import { toast } from "react-hot-toast";
 
-type Step = "hero" | "profile" | "resume" | "results";
+import "../index.css";
+
+type Step = "hero" | "profile" | "resume"|"loading" | "results";
 
 interface ProfileData {
   education: string;
@@ -30,6 +32,8 @@ const Index = ({ setScrollToProfile, setScrollToAbout }: IndexProps) => {
   const [currentStep, setCurrentStep] = useState<Step>("hero");
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
   const [internships, setInternships] = useState<Internship[]>([]);
+  const [loading, setLoading] = useState(false);
+
   const aboutRef = useRef<HTMLDivElement>(null);
 
   const handleGetStarted = () => {
@@ -46,30 +50,35 @@ const Index = ({ setScrollToProfile, setScrollToAbout }: IndexProps) => {
     setScrollToAbout(() => handleScrollToAbout);
   }, []);
 
-  const handleProfileSubmit = async (data: ProfileData) => {
-    setProfileData(data);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    toast.success("Profile saved! Now generating recommendations...");
+ const handleProfileSubmit = async (data: ProfileData) => {
+  setProfileData(data);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  toast.success("Profile saved! Now generating recommendations...");
 
-    try {
-      toast.loading("Analyzing your profile...");
-      const recommendations = await fetchInternshipRecommendations(data);
+  // 👇 Move to loading screen
+  setCurrentStep("loading");
+  setLoading(true);
 
-      if (recommendations && recommendations.length > 0) {
-        setInternships(recommendations);
-        setCurrentStep("results");
-        toast.dismiss();
-        toast.success("Top internship matches generated!");
-      } else {
-        toast.dismiss();
-        toast.error("No suitable internships found. Try refining your profile.");
-      }
-    } catch (err) {
-      toast.dismiss();
-      toast.error("Failed to get recommendations from Gemini API.");
-      console.error("Gemini fetch error:", err);
+  try {
+    const recommendations = await fetchInternshipRecommendations(data);
+
+    if (recommendations && recommendations.length > 0) {
+      setInternships(recommendations);
+      setCurrentStep("results");
+      toast.success("Top internship matches generated!");
+    } else {
+      toast.error("No suitable internships found. Try refining your profile.");
+      setCurrentStep("profile"); // go back to form
     }
-  };
+  } catch (err) {
+    toast.error("Failed to get recommendations from Gemini API.");
+    console.error("Gemini fetch error:", err);
+    setCurrentStep("profile");
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleResumeUpload = (file: File) => {
     console.log("Resume uploaded:", file.name);
@@ -77,6 +86,8 @@ const Index = ({ setScrollToProfile, setScrollToAbout }: IndexProps) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
     toast.success("Analyzing your resume and generating recommendations...");
   };
+
+
 
   const handleSkipResume = () => {
     setCurrentStep("results");
@@ -111,11 +122,31 @@ const Index = ({ setScrollToProfile, setScrollToAbout }: IndexProps) => {
       )}
 
       {/* Internship Recommendations */}
+      {currentStep === "loading" && (
+  <div className="flex flex-col items-center justify-center min-h-[70vh] space-y-6">
+    {/* Spinner */}
+    <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+
+    {/* Message */}
+    <p className="text-xl font-semibold text-gray-700">
+      🔍 Finding the best internships for you...
+    </p>
+    <p className="text-sm text-gray-500">
+      Analyzing your skills and interests with AI intelligence.
+    </p>
+  </div>
+)}
       {currentStep === "results" && (
         <div className="container mx-auto px-4 py-16">
-          <RecommendationsList internships={internships} onReset={handleReset} />
+          <RecommendationsList  
+            internships={internships}
+            onReset={handleReset}
+          />
         </div>
       )}
+      
+
+
 
       {/* About Us Section */}
       <div ref={aboutRef} className="container mx-auto px-4 py-20">
